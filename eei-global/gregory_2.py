@@ -15,9 +15,7 @@ hadcrutT = od.open_hadcrut().to_xarray()
 ipccF = od.open_ipcc_forcing().to_xarray()
 ceres = od.open_ceres()
 ceres = ustats.assign_year(ceres)
-ceres_grid = od.open_ceres_grid()
-ceres_grid = ustats.assign_year(ceres_grid)
-weighted_ceres = trends.add_weighted(ceres_grid)
+weighted_ceres = trends.add_weighted(ceres)
 
 dsmet, dscmip = od.open_cmip()
 dsmet = ustats.assign_year(dsmet)
@@ -361,7 +359,7 @@ ax.errorbar(
     **ekwargs,
 )
 # plot residual
-for idx, cld in enumerate(["net", "cre", "cs"]):
+for idx, cld in enumerate(["net"]):#, "cre", "cs"
     for radidx, rad in enumerate(["net", "lw", "sw"]):
         if cld == "net" and rad == "net":
             varname = "net"
@@ -453,7 +451,7 @@ for idx, (text, c) in enumerate(
             fontsize=8,
         )
 
-ax.legend(fontsize=8, loc="upper right", ncols=2)
+ax.legend(fontsize=8, loc="lower right", ncols=2)
 ax.tick_params(axis="both", which="major", labelsize=8)
 ax.set_ylabel("W m$^{-2}$ dec$^{-1}$")
 sns.despine()
@@ -469,3 +467,7 @@ ax.fill_between(
     color="grey",
     alpha=0.2,
 )
+
+fig.tight_layout()
+
+fig.savefig("../graphics/NFR.pdf", bbox_inches="tight")

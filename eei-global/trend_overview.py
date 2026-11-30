@@ -22,9 +22,10 @@ cmip = ustats.assign_year(cmip)
 # %%
 cmip_rtrend = []
 startyear = 2001
-endyear = 2024
+endyear = 2027
+
 cmip_ftrend = []
-res = ustats.get_trends_for_cmip(
+res = ustats.get_trends_for_dataset(
     cmip.sel(forcing="piClim-histall"), startyear, np.ceil(endyear)
 )
 cmip_ftrend.append(
@@ -39,8 +40,6 @@ cmip_ftrend.append(
 rfmipf = xr.merge(cmip_ftrend).to_dataarray().squeeze().drop_vars(["variable"])
 # %%
 alpha = 0.95
-startyear = 2001
-endyear = 2026
 cw = 190 / 25.4
 fig, axes = plt.subplots(figsize=(cw, 0.6 * cw), nrows=3, sharex=True)
 
@@ -93,12 +92,11 @@ axes[1].set_xlabel("")
 axes[1].set_ylabel("F / W m$^{-2}$")
 axes[2].set_xlabel("Year")
 sns.despine(offset=5)
-# fig.savefig("../graphics/trend_overview.pdf", bbox_inches="tight")
+fig.savefig("../graphics/trend_overview.pdf", bbox_inches="tight")
 # %%
 norm_ceres = (
     ustats.normalize_by_climatology(ceres)
-    .swap_dims({"time": "year"})
-    .sel(year=slice(2001, 2026))
+    .sel(year=slice(startyear,endyear))
 )
 
 

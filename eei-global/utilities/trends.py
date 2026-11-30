@@ -62,7 +62,7 @@ def add_cmip_to_data(data, dscmip, forcing, newvar, **kwargs):
     ftrend = []
     for startyear in data.startyear.values:
         for endyear in data.endyear.values:
-            res = ustats.get_trends_for_cmip(
+            res = ustats.get_trends_for_dataset(
                 dscmip.sel(forcing=forcing), startyear, np.ceil(endyear), **kwargs
             )
             ftrend.append(

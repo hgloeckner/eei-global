@@ -1,6 +1,6 @@
 import pandas as pd
 import xarray as xr
-
+import utilities.config as config
 
 def open_berkeley():
 
@@ -19,10 +19,10 @@ def open_berkeley():
         "20yr_unc",
     ]
     df = pd.read_csv(
-        "../data/berkeley.txt",
+        config.berkeleyfile,
         sep="\s+",
         index_col=0,
-        skiprows=94,
+        skiprows=95,
         header=None,
         names=names,
     )
@@ -40,7 +40,7 @@ def open_berkeley():
 
 def open_hadcrut():
     hadcrut_T = pd.read_csv(
-        "../data/HadCRUT.5.0.2.0_Globalannual_1850-2024.txt",
+        config.hadcrutfile,
         sep=",",
         skiprows=1,
         header=None,
@@ -49,8 +49,8 @@ def open_hadcrut():
     return hadcrut_T.set_index("year")
 
 
-def open_ipcc_forcing():
-    ipcc_forcing = pd.read_csv("../data/ERF_best_aggregates.csv")
+def open_ipcc_forcing(file=config.forcingfile):
+    ipcc_forcing = pd.read_csv(file)
     ipcc_forcing.columns.values[0] = "year"
     return ipcc_forcing.set_index("year")
 
@@ -58,19 +58,15 @@ def open_ipcc_forcing():
 def open_ceres():
 
     ceres_all_cs = xr.open_dataset(
-        "../data/CERES_EBAF-TOA_Ed4.2.1_200003-202601.nc", engine="netcdf4"
+        config.ceresebafglobal, engine="netcdf4"
     )
     ceres_cre = xr.open_dataset(
-        "../data/CERES_EBAF_Ed4.2.1_Subset_200003-202512.nc", engine="netcdf4"
+        config.ceresebafgridded, engine="netcdf4"
     )
     return xr.merge([ceres_all_cs, ceres_cre], compat="override")
 
 
-def open_ceres_grid():
-    return xr.open_dataset("../data/CERES_EBAF-TOA_gridded.nc", engine="netcdf4")
-
-
 def open_cmip():
-    dsmet = xr.open_dataset("../data/HadAM3.nc")
-    dscmip = xr.open_dataset("../data/CMIP.nc")
+    dsmet = xr.open_dataset(config.hadam3file, engine="netcdf4")
+    dscmip = xr.open_dataset(config.cmipfile, engine="netcdf4")
     return dsmet, dscmip

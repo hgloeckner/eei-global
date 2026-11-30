@@ -15,7 +15,7 @@ def assign_year(ds):
 def normalize_by_climatology(ds):
     if "time" in ds.dims:
         ds = ds.groupby("time.month") - ds.groupby("time.month").mean("time")
-        return assign_year(ds)
+        return assign_year(ds).swap_dims({"time": "year"})
     else:
         return ds
 
@@ -72,7 +72,7 @@ def trend_unc_from_meas_unc(uncsigma):
     return np.sqrt(1 / (np.sum(w * (uncsigma.year - uncsigma.year.mean()) ** 2)))
 
 
-def get_trends_for_cmip(
+def get_trends_for_dataset(
     ds, startyear, endyear, varname="N", alpha=0.975, nlags=48, calc_cierr=True
 ):
     ds = normalize_by_climatology(ds)
@@ -80,7 +80,7 @@ def get_trends_for_cmip(
         linear_trend_np,
         ds.sel(year=slice(startyear, endyear)).year,
         ds.sel(year=slice(startyear, endyear))[varname],
-        input_core_dims=[["time"], ["time"]],
+        input_core_dims=[["year"], ["year"]],
         output_core_dims=[[], []],
         kwargs=dict(alpha=alpha, nlags=nlags, calc_cierr=calc_cierr),
         vectorize=True,

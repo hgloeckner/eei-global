@@ -14,9 +14,7 @@ import cmocean as cmo
 # %%
 ceres = od.open_ceres()
 ceres = ustats.assign_year(ceres)
-ceres_grid = od.open_ceres_grid()
-ceres_grid = ustats.assign_year(ceres_grid)
-weighted_ceres = trends.add_resolved_fclr(ceres_grid)
+weighted_ceres = trends.add_resolved_fclr(ceres)
 
 startyear = 2001
 endyear = 2026
@@ -38,7 +36,7 @@ das = {
 
 weight = {}
 for name, da in das.items():
-    weight[name] = ustats.get_trends_for_cmip(
+    weight[name] = ustats.get_trends_for_dataset(
         da.rename(name).to_dataset(),
         startyear=startyear,
         endyear=endyear,
@@ -51,20 +49,20 @@ for name, da in das.items():
 
 # %%
 das = {
-    "allnet": ceres_grid.toa_net_all_mon,
-    "allsw": ceres_grid.solar_mon - ceres_grid.toa_sw_all_mon,
-    "alllw": -ceres_grid.toa_lw_all_mon,
-    "clrnet": ceres_grid.toa_net_clr_c_mon,
-    "clrlw": -ceres_grid.toa_lw_clr_c_mon,
-    "clrsw": ceres_grid.solar_mon - ceres_grid.toa_sw_clr_c_mon,
-    "cldnet": ceres_grid.toa_net_all_mon - ceres_grid.toa_net_clr_c_mon,
-    "cldlw": -ceres_grid.toa_lw_all_mon + ceres_grid.toa_lw_clr_c_mon,
-    "cldsw": -ceres_grid.toa_sw_all_mon + ceres_grid.toa_sw_clr_c_mon,
+    "allnet": ceres.toa_net_all_mon,
+    "allsw": ceres.solar_mon - ceres.toa_sw_all_mon,
+    "alllw": -ceres.toa_lw_all_mon,
+    "clrnet": ceres.toa_net_clr_c_mon,
+    "clrlw": -ceres.toa_lw_clr_c_mon,
+    "clrsw": ceres.solar_mon - ceres.toa_sw_clr_c_mon,
+    "cldnet": ceres.toa_net_all_mon - ceres.toa_net_clr_c_mon,
+    "cldlw": -ceres.toa_lw_all_mon + ceres.toa_lw_clr_c_mon,
+    "cldsw": -ceres.toa_sw_all_mon + ceres.toa_sw_clr_c_mon,
 }
 
 standard = {}
 for name, da in das.items():
-    standard[name] = ustats.get_trends_for_cmip(
+    standard[name] = ustats.get_trends_for_dataset(
         da.rename(name).to_dataset(),
         startyear=startyear,
         endyear=endyear,
@@ -77,8 +75,8 @@ for name, da in das.items():
 
 # %%
 
-fraction_trend = ustats.get_trends_for_cmip(
-    ceres_grid,
+fraction_trend = ustats.get_trends_for_dataset(
+    ceres,
     startyear=startyear,
     endyear=endyear,
     varname="cldarea_total_daynight_mon",
@@ -86,7 +84,6 @@ fraction_trend = ustats.get_trends_for_cmip(
     nlags=48,
     calc_cierr=False,
 )
-# %%
 
 # %%
 kwargs = dict(
@@ -167,7 +164,7 @@ fig, axes = plt.subplots(
     subplot_kw={"projection": ccrs.Robinson(central_longitude=-135.58)},
     figsize=(14, 8),
 )
-rad = "sw"
+rad = "net"
 
 for rowidx, source in enumerate([standard, weight]):
     for colidx, scene in enumerate(["clr", "cld"]):
@@ -220,31 +217,3 @@ ax_frac.coastlines()
 fig.savefig(
     f"../graphics/weighted_clr_cld_{rad}_trends.pdf", bbox_inches="tight", dpi=300
 )
-# %%
-for idx, label in enumerate([f"{scene}net", f"{scene}lw", f"{scene}sw"]):
-    axes[0, idx].plot(
-        np.sin(np.deg2rad(standard[label].lat)),
-        (standard[label] * 10).mean("lon").values,
-    )
-for axidx, scene in enumerate(["clr", "cld"]):
-    for idx, label in enumerate([f"{scene}net", f"{scene}lw", f"{scene}sw"]):
-        for dictionary, name in [(standard, "cs/cre"), (weight, "cs/cld")]:
-            axes[1 + axidx, idx].plot(
-                np.sin(np.deg2rad(dictionary[label].lat)),
-                (dictionary[label] * 10).mean("lon").values,
-                label=name,
-            )
-
-axes[0, 0].set_xticks(
-    axes[0, 0].get_xticks()[1:-1],
-    labels=np.round(np.rad2deg(np.arcsin(axes[0, 0].get_xticks()[1:-1])), 1),
-)
-axes[1, 0].legend()
-for ax in axes.flatten():
-    ax.axhline(0, color="k", ls="--", lw=0.5)
-for ax, title in zip(axes[0], ["net", "lw", "sw"]):
-    ax.set_title(title)
-for ax, ylabel in zip(axes[:, 0], ["total", "clear-sky", "cloud"]):
-    ax.set_ylabel(ylabel)
-
-sns.despine()
