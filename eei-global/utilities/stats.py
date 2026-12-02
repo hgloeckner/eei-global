@@ -30,11 +30,12 @@ def linear_trend_np(years, values, alpha, nlags, only_slope=True, calc_cierr=Tru
         cik = sigmak * [t.ppf(0.8, n - k) for k in range(1, len(sigmak) + 1)]
         maxauto = np.argmax((autocorr[:-1] < 0) & ((autocorr[1:] + autocorr[:-1]) < 0))
         if maxauto == 0:
-            print("autocorrelation is positive at all lags, increase number of lags!")
+            # print("autocorrelation is positive at all lags, increase number of lags! Using all lags.")
+            maxauto = len(autocorr)
         if np.any(autocorr[1:] > cik):
             Neff = n / (1 + 2 * np.sum(np.abs(autocorr[1:maxauto])))
         else:
-            print("no significant autocorrelation, using n for effective sample size")
+            # print("no significant autocorrelation, using n for effective sample size")
             Neff = n
         se = np.sqrt(np.sum(ei**2) / (Neff - 2))
         sb = se / np.sqrt(np.sum((years - years.mean()) ** 2))
