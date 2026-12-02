@@ -10,3 +10,7 @@ __pycache__
 *_gridded.nc
 
 *FluxByCldTyp*.nc
+*.nc
+*.zarr
+*.csv
+playground.py
