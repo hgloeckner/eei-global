@@ -1,4 +1,3 @@
-
 datapath = "/Users/helene/Documents/data/"
 forcingpath = datapath + "forcing-timeseries/output/"
 cmippath = datapath + "eei/CMIP/"

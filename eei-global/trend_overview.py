@@ -94,10 +94,7 @@ axes[2].set_xlabel("Year")
 sns.despine(offset=5)
 fig.savefig("../graphics/trend_overview.pdf", bbox_inches="tight")
 # %%
-norm_ceres = (
-    ustats.normalize_by_climatology(ceres)
-    .sel(year=slice(startyear,endyear))
-)
+norm_ceres = ustats.normalize_by_climatology(ceres).sel(year=slice(startyear, endyear))
 
 
 fig, axes = plt.subplots(figsize=(cw, 0.5 * cw), nrows=3, sharex=True, sharey=True)

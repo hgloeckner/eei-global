@@ -1,4 +1,4 @@
-#%%
+# %%
 import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
@@ -7,7 +7,7 @@ import utilities.stats as ustats
 import utilities.trends as trends
 import utilities.config as config
 
-#%%
+# %%
 berkeleyT = od.open_berkeley().to_xarray()
 berkeleyT = ustats.assign_year(berkeleyT)
 ipccF = od.open_ipcc_forcing().to_xarray()
@@ -19,8 +19,8 @@ weighted_ceres = trends.add_weighted(ceres)
 dsmet, dscmip = od.open_cmip()
 dsmet = ustats.assign_year(dsmet)
 dscmip = ustats.assign_year(dscmip)
-#%%
-alpha=0.95
+# %%
+alpha = 0.95
 factor = 1.645
 data = trends.create_trend_ds(startyears=[2001, 2005], endyears=[2023.6, 2025.6])
 data = trends.add_cmip_to_data(data, dscmip, forcing="piClim-histall", newvar="rfmipf")
@@ -88,7 +88,8 @@ for dotN, label, ls in [
             noaer_forcing.values + aF,
             data.Tmonthly_anomaly.sel(seldict).values,
         ))
-    ax.plot(ecss,aerF, ls, color="#3250c8", label=f"{label}: {np.round(dotN, 2)} W m-2 dec-1")
+    ax.plot(ecss,aerF, ls, color="#3250c8", label=f"{label}: {np.round(dotN, 2)}" +  " W m$^{-2}$ dec$^{-1}$")
+
 
 ax.axhline(
     data.sel(seldict).Faerosol.values,
