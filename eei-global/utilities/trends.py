@@ -3,6 +3,10 @@ import xarray as xr
 import utilities.stats as ustats
 
 
+def window_end(endyear):
+    return np.ceil(endyear) - 1e-6
+
+
 def calc_fclrcon(da, cloud_fraction):
     return (1 - cloud_fraction / 100) * da
 
@@ -63,7 +67,7 @@ def add_cmip_to_data(data, dscmip, forcing, newvar, **kwargs):
     for startyear in data.startyear.values:
         for endyear in data.endyear.values:
             res = ustats.get_trends_for_dataset(
-                dscmip.sel(forcing=forcing), startyear, np.ceil(endyear), **kwargs
+                dscmip.sel(forcing=forcing), startyear, window_end(endyear), **kwargs
             )
             ftrend.append(
                 xr.concat(
@@ -75,12 +79,12 @@ def add_cmip_to_data(data, dscmip, forcing, newvar, **kwargs):
                 ).expand_dims({"startyear": [startyear], "endyear": [endyear]})
             )
     return data.assign(
-        **{newvar: 10 * xr.merge(ftrend).to_dataarray().squeeze()}
+        **{newvar: 10 * xr.merge(ftrend, join="outer").to_dataarray().squeeze()}
     ).drop_vars(["variable"])
 
 
 def add_ceres(data, ceres, alpha):
-    ceres_enddates = np.ceil(data.endyear.values)
+    ceres_enddates = window_end(data.endyear.values)
     ceres_trends = xr.Dataset(
         dict(
             ceres=(
@@ -139,7 +143,7 @@ def add_ceres(data, ceres, alpha):
 
 
 def add_weighted_ceres(data, ceres, alpha):
-    ceres_enddates = np.ceil(data.endyear.values)
+    ceres_enddates = window_end(data.endyear.values)
     ceres_trends = xr.Dataset(
         dict(
             ceres_weighted=(
@@ -200,7 +204,9 @@ def add_data_trend(data, ds, varname, quantity, alpha, attrs=None):
                         [
                             np.array(
                                 ustats.linear_trend(
-                                    ds[varname].sel(year=slice(startyear, endyear)),
+                                    ds[varname].sel(
+                                        year=slice(startyear, window_end(endyear))
+                                    ),
                                     alpha=alpha,
                                 )
                             )
