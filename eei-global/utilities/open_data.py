@@ -57,12 +57,8 @@ def open_ipcc_forcing(file=config.forcingfile):
 
 def open_ceres():
 
-    ceres_all_cs = xr.open_dataset(
-        config.ceresebafglobal, engine="netcdf4"
-    )
-    ceres_cre = xr.open_dataset(
-        config.ceresebafgridded, engine="netcdf4"
-    )
+    ceres_all_cs = xr.open_dataset(config.ceresebafglobal, engine="netcdf4")
+    ceres_cre = xr.open_dataset(config.ceresebafgridded, engine="netcdf4")
     return xr.merge([ceres_all_cs, ceres_cre], compat="override")
 
 

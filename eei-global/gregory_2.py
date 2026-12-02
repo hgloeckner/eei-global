@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import utilities.open_data as od
 import utilities.stats as ustats
+import utilities.config as config
 import utilities.trends as trends
 # %%
 
@@ -13,6 +14,8 @@ berkeleyT = od.open_berkeley().to_xarray()
 berkeleyT = ustats.assign_year(berkeleyT)
 hadcrutT = od.open_hadcrut().to_xarray()
 ipccF = od.open_ipcc_forcing().to_xarray()
+ipccF05 = od.open_ipcc_forcing(config.forcing05).to_xarray()
+ipccF95 = od.open_ipcc_forcing(config.forcing95).to_xarray()
 ceres = od.open_ceres()
 ceres = ustats.assign_year(ceres)
 weighted_ceres = trends.add_weighted(ceres)
@@ -30,22 +33,28 @@ data = trends.create_trend_ds(startyears=[2001, 2005], endyears=[2023.6, 2025.6]
 data = trends.add_cmip_to_data(data, dscmip, forcing="piClim-histall", newvar="rfmipf")
 data = trends.add_ceres(data, ceres, alpha)
 data = trends.add_weighted_ceres(data, weighted_ceres, alpha)
-data = trends.add_data_trend(
+
+data = trends.add_forcing_trend(
     data,
     ipccF,
+    ipccF05,
+    ipccF95,
     varname="total",
     quantity="F",
-    alpha=alpha,
     attrs=dict(long_name="dF / dt from ERF forcing", units="W m-2 dec-1"),
 )
-data = trends.add_data_trend(
+
+data = trends.add_forcing_trend(
     data,
     ipccF,
+    ipccF05,
+    ipccF95,
     varname="aerosol",
     quantity="F",
-    alpha=alpha,
+    components=["aerosol"],
     attrs=dict(long_name="dF / dt from ERF aerosol forcing", units="W m-2 dec-1"),
 )
+
 data = trends.add_data_trend(
     data,
     berkeleyT,
@@ -76,6 +85,86 @@ data = data.assign(
     theoryr=sherwood_lambda
     * data.Tmonthly_anomaly.expand_dims({"rad": sherwood_lambda.rad})
 )
+
+
+# %%
+def plot_forcing(
+    ax,
+    data,
+    startyear,
+    endyear,
+    varname,
+    marker,
+    facecolor,
+    xidx,
+    alpha,
+    xshift,
+    **kwargs,
+):
+    ax.errorbar(
+        xidx / (nxticks + 1) + xshift,
+        data[varname].sel(value="mean").sel(startyear=startyear, endyear=endyear),
+        yerr=np.array(
+            [
+                [
+                    data[varname]
+                    .sel(value=err)
+                    .sel(startyear=startyear, endyear=endyear)
+                    for err in ["errlo", "errhi"]
+                ]
+            ]
+        ).T,
+        marker=marker,
+        color=colors["net"],
+        alpha=alpha,
+        markerfacecolor=facecolor,
+        **kwargs,
+    )
+
+
+def plot_sym_trends(
+    ax,
+    xval,
+    data,
+    rad,
+    startyear,
+    endyear,
+    varname,
+    marker,
+    facecolor,
+    alpha,
+    **kwargs,
+):
+    ax.errorbar(
+        xval,
+        data[varname]
+        .sel(rad=rad, value="mean")
+        .sel(startyear=startyear, endyear=endyear),
+        data[varname]
+        .sel(rad=rad, value="err")
+        .sel(startyear=startyear, endyear=endyear),
+        marker=marker,
+        color=colors[rad],
+        alpha=alpha,
+        markerfacecolor=facecolor,
+        **kwargs,
+    )
+
+
+def calc_residual(data, nvar, rvar, fvar, rad, startyear, endyear):
+    seldict = dict(startyear=startyear, endyear=endyear)
+    mean = (data[nvar] - data[rvar] - data[fvar]).sel(value="mean", **seldict)
+    symerr = (data[nvar] ** 2 + data[rvar] ** 2).sel(value="err", rad=rad, **seldict)
+    if fvar != "Ftotal":
+        return mean.sel(rad=rad), np.sqrt(
+            symerr + data[fvar].sel(value="err", rad=rad, **seldict) ** 2
+        )
+    else:
+        return mean.sel(rad=rad), [
+            [np.sqrt(symerr + data[fvar].sel(value="errhi", **seldict) ** 2)],
+            [np.sqrt(symerr + data[fvar].sel(value="errlo", **seldict) ** 2)],
+        ]
+
 
 # %%
 eps = 0.08
@@ -153,74 +242,81 @@ for varname, marker, facecolor, xidx, alpha, xshift in [
         else:
             label = ""
         ax = axes[idx // 3]
-        ax.errorbar(
+        plot_sym_trends(
+            ax,
             idx % 3 + xidx / (nxticks + 1) + xshift,
-            data[varname]
-            .sel(rad=rad, value="mean")
-            .sel(startyear=startyear, endyear=endyear),
-            data[varname]
-            .sel(rad=rad, value="err")
-            .sel(startyear=startyear, endyear=endyear),
-            marker=marker,
-            color=colors[rad],
-            alpha=alpha,
-            markerfacecolor=facecolor,
+            data,
+            rad,
+            startyear,
+            endyear,
+            varname,
+            marker,
+            facecolor,
+            alpha,
             label=label,
             **ekwargs,
         )
 
-for idx, cld in enumerate(["net", "cre", "cs"]):
-    ax = axes[idx]
-    for radidx, rad in enumerate(["net", "lw", "sw"]):
-        if cld == "net" and rad == "net":
-            varname = "net"
-        else:
-            varname = f"{rad} {cld}"
-        err = np.sqrt(
-            data.ceres.sel(
-                rad=varname, value="err", startyear=startyear, endyear=endyear
-            )
-            ** 2
-            + data.rfmipf.sel(
-                rad=varname, value="err", startyear=startyear, endyear=endyear
-            )
-            ** 2
-            + data.amiprp.sel(
-                rad=varname, value="err", startyear=startyear, endyear=endyear
-            )
-            ** 2
-        )
-        ax.errorbar(
-            (radidx + 1 - 1 / (nxticks + 1)),
-            (data.ceres - data.rfmipf - data.amiprp)
-            .sel(rad=f"{varname}", value="mean")
-            .sel(startyear=startyear, endyear=endyear),
-            err,
-            marker="",
-            color=colors[varname],
-            **ekwargs,
-        )
-    if cld == "net":
-        cld = "total"
-    elif cld == "cre":
-        cld = "CRE / cloud"
-    else:
-        cld = "clear-sky"
+for rvar, cnnmarker, xshift in [("amiprp", "", 0.0), ("cnnrp", "o", 0.06)]:
+    for nvar, nmarker, facecolor, nxshift in [
+        ("ceres", "", None, 0),
+        ("ceres_weighted", "s", "white", 0.03),
+    ]:
+        for idx, cld in enumerate(["net", "cre", "cs"]):
+            ax = axes[idx]
+            for radidx, rad in enumerate(["net", "lw", "sw"]):
+                if cld == "net" and rad == "net":
+                    varname = "net"
+                    marker = cnnmarker
+                else:
+                    varname = f"{rad} {cld}"
+                    marker = nmarker
+                mean, err = calc_residual(
+                    data, nvar, rvar, "rfmipf", varname, startyear, endyear
+                )
 
-    ax.set_title(cld, loc="left", fontsize=12, pad=5)
+                ax.errorbar(
+                    (radidx + 1 - 1 / (nxticks + 1)) + nxshift + xshift,
+                    mean,
+                    err,
+                    marker=marker,
+                    markerfacecolor=facecolor,
+                    color=colors[varname],
+                    **ekwargs,
+                )
+            if cld == "net":
+                cld = "total"
+            elif cld == "cre":
+                cld = "CRE / cloud"
+            else:
+                cld = "clear-sky"
 
-varname, marker, facecolor, xidx, alpha, xshift = ("Ftotal", "D", None, 2, 1, -0.03)
-axes[0].errorbar(
-    xidx / (nxticks + 1) + xshift,
-    data[varname].sel(value="mean").sel(startyear=startyear, endyear=endyear),
-    data[varname].sel(value="err").sel(startyear=startyear, endyear=endyear),
-    marker=marker,
-    color=colors["net"],
-    alpha=alpha,
-    markerfacecolor=facecolor,
-    label=label,
+            ax.set_title(cld, loc="left", fontsize=12, pad=5)
+
+plot_forcing(
+    axes[0],
+    data,
+    startyear,
+    endyear,
+    "Ftotal",
+    "D",
+    None,
+    2,
+    1,
+    -0.03,
+    label=labels["Ftotal"],
     **ekwargs,
 )
+mean, err = calc_residual(data, "ceres", "amiprp", "Ftotal", "net", startyear, endyear)
+axes[0].errorbar(
+    1 - 1 / (nxticks + 1) + 0.03,
+    mean,
+    err,
+    marker="D",
+    color=colors["net"],
+    **ekwargs,
+)
+
 
 for ax in axes:
     ax.axhline(0, color="grey", lw=0.5, ls=":")
@@ -276,8 +372,16 @@ for idx, (text, c) in enumerate(
         )
 sns.despine()
 
+handles, leglabels = axes[1].get_legend_handles_labels()
+h0, l0 = axes[0].get_legend_handles_labels()
 axes[1].legend(
-    fontsize=10, bbox_to_anchor=(1.15, 1.26), ncols=2, frameon=True, loc="upper right"
+    handles + h0,
+    leglabels + l0,
+    fontsize=10,
+    bbox_to_anchor=(1.15, 1.26),
+    ncols=2,
+    frameon=True,
+    loc="upper right",
 )
 
 
@@ -320,12 +424,6 @@ for varname, marker, facecolor, xidx, alpha, xshift in [
             "net",
             "lw net",
             "sw net",
-            "net cre",
-            "lw cre",
-            "sw cre",
-            "net cs",
-            "lw cs",
-            "sw cs",
         ]
     ):
         if idx == 0:
@@ -347,63 +445,67 @@ for varname, marker, facecolor, xidx, alpha, xshift in [
             **ekwargs,
         )
 
-varname, marker, facecolor, xidx, alpha, xshift = ("Ftotal", "D", None, 2, 1, -0.03)
-ax.errorbar(
-    xidx / (nxticks + 1) + xshift,
-    data[varname].sel(value="mean").sel(startyear=startyear, endyear=endyear),
-    data[varname].sel(value="err").sel(startyear=startyear, endyear=endyear),
-    marker=marker,
-    color=colors["net"],
-    alpha=alpha,
-    label=labels[varname],
+plot_forcing(
+    ax,
+    data,
+    startyear,
+    endyear,
+    "Ftotal",
+    "D",
+    None,
+    2,
+    1,
+    -0.03,
+    label=labels["Ftotal"],
     **ekwargs,
 )
+
 # plot residual
-for idx, cld in enumerate(["net"]):#, "cre", "cs"
-    for radidx, rad in enumerate(["net", "lw", "sw"]):
+
+for idx, cld in enumerate(["net"]):
+    for radidx, rad in enumerate(["net", "lw", "sw"]):  #
         if cld == "net" and rad == "net":
             varname = "net"
         else:
             varname = f"{rad} {cld}"
-        err = np.sqrt(
-            data.ceres.sel(
-                rad=varname, value="err", startyear=startyear, endyear=endyear
-            )
-            ** 2
-            + data.rfmipf.sel(
-                rad=varname, value="err", startyear=startyear, endyear=endyear
-            )
-            ** 2
-            + data.amiprp.sel(
-                rad=varname, value="err", startyear=startyear, endyear=endyear
-            )
-            ** 2
+        mean, err = calc_residual(
+            data, "ceres", "amiprp", "rfmipf", varname, startyear, endyear
         )
-        print(
-            data.amiprp.sel(
-                rad=varname, value="err", startyear=startyear, endyear=endyear
-            ).values
-        )
-        print(err.values)
         ax.errorbar(
-            idx * 3 + (radidx + 1 - 1 / (nxticks + 1)),
-            (data.ceres - data.rfmipf - data.amiprp)
-            .sel(rad=f"{varname}", value="mean")
-            .sel(startyear=startyear, endyear=endyear),
+            (radidx + 1 - 1 / (nxticks + 1)),
+            mean,
             err,
             marker="",
+            markerfacecolor=facecolor,
             color=colors[varname],
             **ekwargs,
         )
-    if cld == "net":
-        cld = "total"
-    elif cld == "cre":
-        cld = "CRE"
-    else:
-        cld = "clear-sky"
+for radidx, rad in enumerate(["lw", "sw"]):
+    varname = f"{rad} net"
+    mean, err = calc_residual(
+        data, "ceres", "cnnrp", "rfmipf", varname, startyear, endyear
+    )
+    ax.errorbar(
+        (radidx + 2 - 1 / (nxticks + 1)) + 0.03,
+        mean,
+        err,
+        marker="o",
+        color=colors[varname],
+        **ekwargs,
+    )
 
-    ax.text((idx * 3) + 1.5, 1.25, cld, ha="center")
+for rvar, cnnmarker, xshift in [("amiprp", "D", 0.03), ("cnnrp", "o", 0.06)]:
+    mean, err = calc_residual(data, "ceres", rvar, "Ftotal", "net", startyear, endyear)
+    ax.errorbar(
+        1 - 1 / (nxticks + 1) + xshift,
+        mean,
+        err,
+        marker=cnnmarker,
+        color=colors["net"],
+        **ekwargs,
+    )
 
+ax.set_title("total", loc="left", fontsize=12, pad=5)
 
 ax.set_xlim(0, nx)
 ax.legend()
@@ -451,7 +553,6 @@ for idx, (text, c) in enumerate(
             fontsize=8,
         )
 
-ax.legend(fontsize=8, loc="lower right", ncols=2)
 ax.tick_params(axis="both", which="major", labelsize=8)
 ax.set_ylabel("W m$^{-2}$ dec$^{-1}$")
 sns.despine()
@@ -470,4 +571,131 @@ ax.fill_between(
 
 fig.tight_layout()
 
+ax.legend(
+    fontsize=8, loc="lower right", ncols=2, bbox_to_anchor=(1.06, 0.0), frameon=True
+)
 fig.savefig("../graphics/NFR.pdf", bbox_inches="tight")
+
+# %%
+
+kwargs = dict(
+    linestyle="",
+    markersize=6,
+    markeredgewidth=1,
+)
+ekwargs = dict(
+    elinewidth=0.8,
+    linestyle="",
+    markeredgewidth=1,
+    markersize=6,
+)
+rad = "net"
+
+fig, ax = plt.subplots(figsize=(cw, 0.5 * cw))
+
+for varname, marker, facecolor, xidx, alpha, xshift in [
+    ("ceres", "s", None, 1, 1, 0),
+    ("rfmipf", None, None, 2, 1, 0),
+    ("amiprp", None, None, 3, 1, 0),
+    ("cnnrp", "o", None, 3, 0.5, 0.03),
+    ("theoryr", "P", None, 3, 1, -0.03),
+]:
+    label = labels[varname]
+    ax.errorbar(
+        xidx / (nxticks + 1) + xshift,
+        data[varname]
+        .sel(rad=rad, value="mean")
+        .sel(startyear=startyear, endyear=endyear),
+        data[varname]
+        .sel(rad=rad, value="err")
+        .sel(startyear=startyear, endyear=endyear),
+        marker=marker,
+        color=colors[rad],
+        alpha=alpha,
+        label=label,
+        **ekwargs,
+    )
+plot_forcing(
+    ax,
+    data,
+    startyear,
+    endyear,
+    "Ftotal",
+    "D",
+    None,
+    2,
+    1,
+    -0.03,
+    label=labels["Ftotal"],
+    **ekwargs,
+)
+
+for idx, cld in enumerate(["net"]):
+    varname = "net"
+    mean, err = calc_residual(
+        data, "ceres", "amiprp", "rfmipf", varname, startyear, endyear
+    )
+    ax.errorbar(
+        1 - 1 / (nxticks + 1) - 0.03,
+        mean,
+        err,
+        marker="",
+        markerfacecolor=facecolor,
+        color=colors[varname],
+        **ekwargs,
+    )
+
+
+for rvar, cnnmarker, xshift in [("amiprp", "D", 0.0), ("cnnrp", "o", 0.03)]:
+    mean, err = calc_residual(data, "ceres", rvar, "Ftotal", "net", startyear, endyear)
+    ax.errorbar(
+        1 - 1 / (nxticks + 1) + xshift,
+        mean,
+        err,
+        marker=cnnmarker,
+        color=colors["net"],
+        **ekwargs,
+    )
+
+
+ax.set_title("total", loc="left", fontsize=12, pad=5)
+
+ax.set_xlim(0, 1)
+ax.legend(loc="lower left", ncols=2, fontsize=10, columnspacing=0.1)
+ax.axhline(0, color="grey", lw=0.5, ls=":")
+
+ax.axvline(1, color=color, lw=lw, ls="-")
+
+ax.set_xticks(
+    np.concatenate([(1 / (nxticks + 1)) * np.arange(1, (nxticks + 1))]),
+    labels=[
+        r"$\frac{\mathrm{d}N}{\mathrm{d}t}$",
+        r"$\frac{\mathrm{d}F}{\mathrm{d}t}$",
+        # "$\dot{T}$",
+        # r"$\lambda\frac{\mathrm{d}T}{\mathrm{d}t}$",
+        r"$\frac{\mathrm{d}R}{\mathrm{d}t}$",
+        r"$\mathrm{r}$",
+    ],
+)
+
+
+ax.tick_params(axis="both", which="major", labelsize=16)
+ax.tick_params(axis="y", which="major", labelsize=12)
+ax.set_ylabel("W m$^{-2}$ dec$^{-1}$", fontsize=16)
+sns.despine()
+
+ax.spines["bottom"].set_linewidth(0.5)
+ax.spines["left"].set_linewidth(0.5)
+ax.xaxis.set_tick_params(width=0.5, length=5)
+ax.yaxis.set_tick_params(width=0.5, length=5)
+ax.fill_between(
+    [0, 1],
+    -eps,
+    eps,
+    color="grey",
+    alpha=0.2,
+)
+
+fig.tight_layout()
+
+fig.savefig("../graphics/NFR_net.pdf", bbox_inches="tight", transparent=True)

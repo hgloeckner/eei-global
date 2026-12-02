@@ -219,7 +219,78 @@ def add_data_trend(data, ds, varname, quantity, alpha, attrs=None):
                     value=["mean", "err"],
                 ),
             ),
+        ],
+        join="outer",
+    )
+
+
+def forcing_trend_ranges(best, p05, p95, varname, startyear, endyear):
+    # calculate forcing trend uncertainty from p05 and p95 ranges
+    slopes = [
+        ustats.linear_trend(
+            ds[varname].sel(year=slice(startyear, window_end(endyear))),
+            calc_cierr=False,
+        )[0]
+        for ds in [best, p05, p95]
+    ]
+    return (
+        10 * slopes[0],
+        10 * np.max(slopes[0] - np.min(slopes[1:]), 0),
+        10 * np.max((np.max(slopes[1:]) - slopes[0]), 0),
+    )
+
+
+def add_forcing_trend(
+    data, best, p05, p95, varname, quantity, components=None, attrs=None
+):
+    values = []
+    if components is None:
+        print("no components specified, using default")
+        components = [
+            "CO2",
+            "CH4",
+            "N2O",
+            "halogen",
+            "aerosol",
+            "O3",
+            "contrails",
+            "land_use",
+            "BC_on_snow",
+            "H2O_stratospheric",
+            "solar",
+            "volcanic",
         ]
+
+    for startyear in data.startyear.values:
+        row = []
+        for endyear in data.endyear.values:
+            mean, errlo, errhi = forcing_trend_ranges(
+                best, p05, p95, varname, startyear, endyear
+            )
+            errs = [
+                forcing_trend_ranges(best, p05, p95, c, startyear, endyear)[1:]
+                for c in components
+            ]
+            errlo = np.sqrt(sum(e[0] ** 2 for e in errs))
+            errhi = np.sqrt(sum(e[1] ** 2 for e in errs))
+            row.append([mean, (errlo + errhi) / 2, errlo, errhi])
+        values.append(row)
+    return xr.merge(
+        [
+            data,
+            xr.DataArray(
+                np.array(values),
+                dims=("startyear", "endyear", "value"),
+                name=quantity + varname,
+                attrs=attrs,
+                coords=dict(
+                    startyear=data.startyear.values,
+                    endyear=data.endyear.values,
+                    value=["mean", "err", "errlo", "errhi"],
+                ),
+            ),
+        ],
+        join="outer",
     )
 
 
