@@ -369,7 +369,8 @@ def add_manual(data, factor):
                     ),
                     name=varname,
                 ),
-            ]
+            ],
+            join="outer",
         )
 
         if varname != "lambda_4co2":
