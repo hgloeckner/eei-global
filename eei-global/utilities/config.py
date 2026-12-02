@@ -10,6 +10,7 @@ cmipfile = datapath + "eei/CMIP.nc"
 hadam3file = datapath + "eei/HadAM3.nc"
 forcingfile = forcingpath + "ERF_best_aggregates.csv"
 volcanicfile = forcingpath + "volcanic_sAOD_ERF_annual.csv"
+forcing05 = forcingpath + "ERF_p05_aggregates.csv"
+forcing95 = forcingpath + "ERF_p95_aggregates.csv"
 ceresebafglobal = cerespath + "CERES_EBAF_Ed4.2.1_cre.nc"
 ceresebafgridded = cerespath + "CERES_EBAF-TOA_Ed4.2.1_gridded.nc"
-
