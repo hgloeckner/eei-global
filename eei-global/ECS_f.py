@@ -44,42 +44,75 @@ data = trends.add_data_trend(
 )
 data = trends.add_data_trend(
     data,
+    ipccF,
+    varname="volcanic",
+    quantity="F",
+    alpha=alpha,
+    attrs=dict(long_name="dF / dt from ERF volcanic forcing", units="W m-2 dec-1"),
+)
+data = trends.add_data_trend(
+    data,
     ipccvol,
     varname="ERF_sulfate",
     quantity="F",
     alpha=alpha,
-    attrs=dict(long_name="dF / dt from ERF volcanic sulfate forcing", units="W m-2 dec-1"),
+    attrs=dict(
+        long_name="dF / dt from ERF volcanic sulfate forcing", units="W m-2 dec-1"
+    ),
 )
 data = trends.add_data_trend(
-    data, 
+    data,
     berkeleyT,
     varname="monthly_anomaly",
     alpha=alpha,
     quantity="T",
     attrs=dict(long_name="dT / dt from Berkeley Earth", units="K dec-1"),
 )
-#%%
-seldict = dict( startyear=2001, endyear=2025.6, value="mean")
+# %%
+seldict = dict(startyear=2001, endyear=2025.6, value="mean")
+
 
 def calc_ecs(dotN, dotF, dotT, co2F=4):
-    return - co2F / ((dotN - dotF)/ dotT) 
-
-noaer_forcing = (data.sel(seldict).Ftotal 
-                 - data.sel(seldict).Faerosol
-                 - data.sel(seldict).FERF_sulfate)
+    return -co2F / ((dotN - dotF) / dotT)
 
 
-        
+def calc_faer_from_ecs(dotN, dotT, ecs, dotFnoaer, co2F=4):
+    return co2F * dotT / ecs + dotN - dotFnoaer
 
-#%%
+
+noaer_forcing = (
+    data.sel(seldict).Ftotal
+    - data.sel(seldict).Faerosol
+    - data.sel(seldict).FERF_sulfate
+)
+
+ideal = calc_faer_from_ecs(
+    data.sel(seldict).ceres.sel(rad="net").values,
+    data.sel(seldict).Tmonthly_anomaly.values,
+    3,
+    noaer_forcing.values,
+)
+
+
+# %%
 aerF = np.linspace(0, 0.4, 20)
 
 fig, ax = plt.subplots()
 
+
+ax.axhline(
+    data.sel(seldict).Faerosol.values + data.sel(seldict).FERF_sulfate.values,
+    color="grey",
+    linestyle="--",
+    label="indicator: aerosol + volcanic sulfate",
+)
+"""
+
+
 for dotN, label, ls in [
     (data.sel(seldict).ceres.sel(rad="net").values, "dN/dt", "-"),
-    (data.sel(seldict).ceres.sel(rad="net").values + 0.05, "dN/dt - dP/dt, dP/dt=0.05", "-."),
-    (data.sel(seldict).ceres.sel(rad="net").values + 0.05 - 0.08, "dN/dt - dP/dt - $\epsilon$, $\epsilon=0.08$", "--"),
+    #(data.sel(seldict).ceres.sel(rad="net").values - 0.08, "dN/dt$- e$", "-."),
+    #(data.sel(seldict).ceres.sel(rad="net").values + 0.05 - 0.08, "dN/dt$-$dP/dt$- e$", "--"),
 ]:
     ecss = []
     for aF in aerF:
@@ -97,31 +130,66 @@ ax.axhline(
     linestyle=":",
     label="indicator: aerosol",
 )
-ax.axhline(
-    data.sel(seldict).Faerosol.values + data.sel(seldict).FERF_sulfate.values,
-    color="grey",
-    linestyle="--",
-    label="indicator: aerosol + volcanic sulfate",
-)
+
+"""
 ax.legend()
 ax.axvline(3, color="#1E4D2B", linestyle="-")
 ax.fill_betweenx(
     [0, 1],
-    2.3,
-    4.7,
-    color = "#1E4D2B",
+    2,
+    5,
+    color="#1E4D2B",
     alpha=0.3,
 )
 
 ax.fill_betweenx(
     [0, 1],
-    2.6,
-    3.9,
-    color = "#1E4D2B",
+    2.5,
+    4,
+    color="#1E4D2B",
     alpha=0.3,
 )
 ax.set_xlabel("ECS / K")
-ax.set_ylabel("Aerosol + volcanic sulfate forcing / W m-2 dec-1")
+ax.set_ylabel("Aerosol + volcanic sulfate forcing / W m$^{-2}$ dec$^{-1}$")
 ax.set_ylim(0, 0.4)
-ax.set_xlim(2, 7.5)
+ax.set_xlim(1, 10)
+
+ecsval = calc_ecs(
+    data.sel(seldict).ceres.sel(rad="net").values,
+    data.sel(seldict).Ftotal.values,
+    data.sel(seldict).Tmonthly_anomaly.values,
+)
+"""
+
+ax.plot(
+    ecsval, 
+    data.sel(seldict).Faerosol.values + data.sel(seldict).FERF_sulfate.values,
+    marker="*", 
+    markersize=10, 
+    color="#3250c8",
+)
+"""
+ax.set_xticks([2, 3, 4, 5, ecsval], labels=[2.0, 3.0, 4.0, 5.0, np.round(ecsval, 1)])
+
+ax.set_yticks(
+    [
+        0,
+        data.sel(seldict).Faerosol.values + data.sel(seldict).FERF_sulfate.values,
+        # data.sel(seldict).Faerosol.values,
+        # ideal,
+        0.4,
+    ],
+    labels=[
+        0,
+        np.round(
+            data.sel(seldict).Faerosol.values + data.sel(seldict).FERF_sulfate.values, 2
+        ),
+        # np.round(data.sel(seldict).Faerosol.values, 2),
+        # np.round(ideal, 2),
+        0.4,
+    ],
+)
+
+
 sns.despine()
+fig.savefig("../graphics/ecs_vs_aerosol_base.pdf", bbox_inches="tight", dpi=300)
